@@ -1,0 +1,128 @@
+@page "/maintenance"
+@rendermode InteractiveServer
+@inject IMaintenanceRepository MaintRepo
+@inject IAssetRepository AssetRepo
+
+<PageTitle>Maintenance — EAM Lite</PageTitle>
+
+<div class="page-header">
+    <h1>Maintenance</h1>
+    <button class="btn btn-primary" @onclick="OpenCreateModal">+ Add Record</button>
+</div>
+
+<div class="card">
+    <h2>Due Maintenance</h2>
+    @if (_dueAssets == null || !_dueAssets.Any())
+    {
+        <p class="text-muted">All assets up to date.</p>
+    }
+    else
+    {
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Location</th>
+                    <th>Next Maintenance</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var asset in _dueAssets)
+                {
+                    <tr>
+                        <td>@asset.AssetCode</td>
+                        <td>@asset.Name</td>
+                        <td>@asset.Location</td>
+                        <td class="text-warning">@asset.NextMaintenance</td>
+                        <td>
+                            <a href="asset/detail/@asset.Id" class="btn btn-sm">View</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@if (_showModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h2>New Maintenance Record</h2>
+                <button class="modal-close" @onclick="CloseModal">&times;</button>
+            </div>
+            <EditForm Model="@_newLog" OnValidSubmit="@HandleCreate">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Asset</label>
+                        <InputSelect @bind-Value="_newLog.AssetId" class="form-control">
+                            <option value="0">-- Select --</option>
+                            @foreach (var asset in _assets)
+                            {
+                                <option value="@asset.Id">@asset.AssetCode - @asset.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="form-group">
+                        <label>Service Date</label>
+                        <InputDate @bind-Value="_newLog.ServiceDate" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Description</label>
+                        <InputText @bind-Value="_newLog.Description" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Cost</label>
+                        <InputNumber @bind-Value="_newLog.Cost" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Performed By</label>
+                        <InputText @bind-Value="_newLog.PerformedBy" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Next Service Date</label>
+                        <InputDate @bind-Value="_newLog.NextServiceDate" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" @onclick="CloseModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private IEnumerable<Asset>? _dueAssets;
+    private IEnumerable<Asset> _assets = [];
+    private bool _showModal;
+    private MaintenanceLog _newLog = new()
+    {
+        ServiceDate = DateOnly.FromDateTime(DateTime.Today)
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dueAssets = await AssetRepo.GetDueMaintenanceAsync();
+        _assets = await AssetRepo.GetAllAsync();
+    }
+
+    private void OpenCreateModal()
+    {
+        _newLog = new MaintenanceLog { ServiceDate = DateOnly.FromDateTime(DateTime.Today) };
+        _showModal = true;
+    }
+
+    private void CloseModal() => _showModal = false;
+
+    private async Task HandleCreate()
+    {
+        await MaintRepo.CreateAsync(_newLog);
+        _showModal = false;
+        _dueAssets = await AssetRepo.GetDueMaintenanceAsync();
+    }
+}

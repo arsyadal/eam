@@ -1,0 +1,127 @@
+@page "/asset/detail/{Id:int}"
+@rendermode InteractiveServer
+@inject IAssetRepository AssetRepo
+@inject IMaintenanceRepository MaintRepo
+@inject IDepreciationService DeprSvc
+@inject QRCodeService QrSvc
+@inject NavigationManager Nav
+
+<PageTitle>Asset Detail — EAM Lite</PageTitle>
+
+@if (_asset == null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else
+{
+    <div class="page-header">
+        <h1>@_asset.Name</h1>
+        <a href="asset/edit/@_asset.Id" class="btn btn-primary">Edit</a>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>Details</h2>
+            <table class="table">
+                <tbody>
+                    <tr><td><strong>Code</strong></td><td>@_asset.AssetCode</td></tr>
+                    <tr><td><strong>Serial Number</strong></td><td>@_asset.SerialNumber</td></tr>
+                    <tr><td><strong>Category</strong></td><td>@_asset.Category?.CategoryName</td></tr>
+                    <tr><td><strong>Location</strong></td><td>@_asset.Location</td></tr>
+                    <tr><td><strong>Status</strong></td><td><span class="badge @GetStatusClass(_asset.Status)">@_asset.Status</span></td></tr>
+                    <tr><td><strong>Purchase Date</strong></td><td>@_asset.PurchaseDate</td></tr>
+                    <tr><td><strong>Purchase Price</strong></td><td>@_asset.PurchasePrice.ToString("N0")</td></tr>
+                    <tr>
+                        <td><strong>Book Value</strong></td>
+                        <td>
+                            @if (_asset.Category != null)
+                            {
+                                var bookValue = DeprSvc.CalculateBookValue(
+                                    _asset.PurchasePrice, _asset.Category.ResidualValuePercent,
+                                    _asset.Category.UsefulLifeYears, _asset.PurchaseDate,
+                                    DateOnly.FromDateTime(DateTime.Now));
+                                @bookValue.ToString("N0")
+                            }
+                            else
+                            {
+                                @_asset.PurchasePrice.ToString("N0")
+                            }
+                        </td>
+                    </tr>
+                    <tr><td><strong>Next Maintenance</strong></td><td>@_asset.NextMaintenance</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h2>QR Code</h2>
+            @if (_qrBytes != null)
+            {
+                <img src="data:image/png;base64,@Convert.ToBase64String(_qrBytes)"
+                     alt="QR Code for @_asset.Name"
+                     style="width: 200px; height: 200px;" />
+            }
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Maintenance History</h2>
+        @if (_logs == null || _logs.Count() == 0)
+        {
+            <p class="text-muted">No maintenance records.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Cost</th>
+                        <th>Technician</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var log in _logs)
+                    {
+                        <tr>
+                            <td>@log.ServiceDate</td>
+                            <td>@log.Description</td>
+                            <td>@log.Cost.ToString("N0")</td>
+                            <td>@log.PerformedBy</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Asset? _asset;
+    private IEnumerable<MaintenanceLog>? _logs;
+    private byte[]? _qrBytes;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _asset = await AssetRepo.GetByIdAsync(Id);
+        if (_asset == null)
+        {
+            Nav.NavigateTo("/assets");
+            return;
+        }
+        _logs = await MaintRepo.GetByAssetIdAsync(Id);
+        _qrBytes = QrSvc.GenerateQRCode(
+            $"{Nav.BaseUri}asset/detail/{Id}");
+    }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Active" => "badge-active",
+        "InRepair" => "badge-repair",
+        "Disposed" => "badge-disposed",
+        _ => ""
+    };
+}

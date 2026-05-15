@@ -1,0 +1,128 @@
+@page "/categories"
+@rendermode InteractiveServer
+@inject ICategoryRepository CatRepo
+
+<PageTitle>Categories — EAM Lite</PageTitle>
+
+<div class="page-header">
+    <h1>Categories</h1>
+    <button class="btn btn-primary" @onclick="OpenCreateModal">+ New Category</button>
+</div>
+
+@if (_categories == null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (!_categories.Any())
+{
+    <p class="text-muted">No categories defined.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Useful Life (years)</th>
+                <th>Residual Value (%)</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var cat in _categories)
+            {
+                <tr>
+                    <td>@cat.CategoryName</td>
+                    <td>@cat.UsefulLifeYears</td>
+                    <td>@cat.ResidualValuePercent</td>
+                    <td>
+                        <button class="btn btn-sm" @onclick="() => OpenEditModal(cat)">Edit</button>
+                        <button class="btn btn-sm" style="color: var(--danger);" @onclick="() => HandleDelete(cat.Id)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_showModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h2>@(_isEdit ? "Edit Category" : "New Category")</h2>
+                <button class="modal-close" @onclick="CloseModal">&times;</button>
+            </div>
+            <EditForm Model="@_editCat" OnValidSubmit="@HandleSave">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Name</label>
+                        <InputText @bind-Value="_editCat.CategoryName" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Useful Life (years)</label>
+                        <InputNumber @bind-Value="_editCat.UsefulLifeYears" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Residual Value (%)</label>
+                        <InputNumber @bind-Value="_editCat.ResidualValuePercent" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" @onclick="CloseModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private IEnumerable<Category>? _categories;
+    private bool _showModal;
+    private bool _isEdit;
+    private Category _editCat = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _categories = await CatRepo.GetAllAsync();
+    }
+
+    private void OpenCreateModal()
+    {
+        _isEdit = false;
+        _editCat = new Category();
+        _showModal = true;
+    }
+
+    private void OpenEditModal(Category cat)
+    {
+        _isEdit = true;
+        _editCat = new Category
+        {
+            Id = cat.Id,
+            CategoryName = cat.CategoryName,
+            UsefulLifeYears = cat.UsefulLifeYears,
+            ResidualValuePercent = cat.ResidualValuePercent
+        };
+        _showModal = true;
+    }
+
+    private void CloseModal() => _showModal = false;
+
+    private async Task HandleSave()
+    {
+        if (_isEdit)
+            await CatRepo.UpdateAsync(_editCat);
+        else
+            await CatRepo.CreateAsync(_editCat);
+        _showModal = false;
+        _categories = await CatRepo.GetAllAsync();
+    }
+
+    private async Task HandleDelete(int id)
+    {
+        await CatRepo.DeleteAsync(id);
+        _categories = await CatRepo.GetAllAsync();
+    }
+}

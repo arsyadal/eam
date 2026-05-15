@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="EAM.Core/EAM.Core.csproj" />
+  <Project Path="EAM.Infrastructure/EAM.Infrastructure.csproj" />
+  <Project Path="EAM.Web/EAM.Web.csproj" />
+</Solution>

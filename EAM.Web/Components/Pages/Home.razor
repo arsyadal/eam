@@ -1,0 +1,80 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@inject DashboardService DashboardSvc
+@inject IDepreciationService DeprSvc
+@inject IAssetRepository AssetRepo
+
+<PageTitle>Dashboard — EAM Lite</PageTitle>
+
+<div class="page-header">
+    <h1>Dashboard</h1>
+</div>
+
+@if (_data == null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else
+{
+    <div class="stat-grid">
+        <div class="card">
+            <div class="card-title">Total Assets</div>
+            <div class="card-value">@_data.TotalAssets</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Active</div>
+            <div class="card-value text-success">@_data.ActiveCount</div>
+        </div>
+        <div class="card">
+            <div class="card-title">In Repair</div>
+            <div class="card-value text-warning">@_data.InRepairCount</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Total Value</div>
+            <div class="card-value">@_data.TotalValue.ToString("N0")</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Due Maintenance</h2>
+        @if (_dueAssets == null || _dueAssets.Count() == 0)
+        {
+            <p class="text-muted">No assets due for maintenance.</p>
+        }
+        else
+        {
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Name</th>
+                        <th>Location</th>
+                        <th>Next Maintenance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var asset in _dueAssets)
+                    {
+                        <tr>
+                            <td>@asset.AssetCode</td>
+                            <td>@asset.Name</td>
+                            <td>@asset.Location</td>
+                            <td class="text-warning">@asset.NextMaintenance</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+}
+
+@code {
+    private DashboardData? _data;
+    private IEnumerable<Asset>? _dueAssets;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _data = await DashboardSvc.GetDashboardAsync();
+        _dueAssets = await AssetRepo.GetDueMaintenanceAsync();
+    }
+}

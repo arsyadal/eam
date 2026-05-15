@@ -1,0 +1,135 @@
+@page "/reports"
+@rendermode InteractiveServer
+@inject IAssetRepository AssetRepo
+@inject ICategoryRepository CatRepo
+@inject IDepreciationService DeprSvc
+@inject IJSRuntime JS
+
+<PageTitle>Reports — EAM Lite</PageTitle>
+
+<div class="page-header">
+    <h1>Depreciation Report</h1>
+    <button class="btn btn-primary" @onclick="ExportCsv">Export CSV</button>
+</div>
+
+@if (_assets == null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else
+{
+    <div class="stat-grid">
+        <div class="card">
+            <div class="card-title">Total Purchase Value</div>
+            <div class="card-value">@(_assets.Sum(a => a.PurchasePrice).ToString("N0"))</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Total Book Value</div>
+            <div class="card-value text-success">@(_totalBookValue.ToString("N0"))</div>
+        </div>
+        <div class="card">
+            <div class="card-title">Total Depreciation</div>
+            <div class="card-value text-warning">@((_assets.Sum(a => a.PurchasePrice) - _totalBookValue).ToString("N0"))</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Book Value by Category</h2>
+        <div class="chart-container">
+            <canvas id="categoryChart"></canvas>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Asset Details</h2>
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Purchase Price</th>
+                    <th>Purchase Date</th>
+                    <th>Book Value</th>
+                    <th>Depreciation</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var asset in _assets)
+                {
+                    var bookValue = asset.Category != null
+                        ? DeprSvc.CalculateBookValue(asset.PurchasePrice, asset.Category.ResidualValuePercent,
+                            asset.Category.UsefulLifeYears, asset.PurchaseDate, _today)
+                        : asset.PurchasePrice;
+                    var depreciation = asset.PurchasePrice - bookValue;
+                    <tr>
+                        <td>@asset.AssetCode</td>
+                        <td>@asset.Name</td>
+                        <td>@asset.Category?.CategoryName</td>
+                        <td>@asset.PurchasePrice.ToString("N0")</td>
+                        <td>@asset.PurchaseDate</td>
+                        <td>@bookValue.ToString("N0")</td>
+                        <td>@depreciation.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IEnumerable<Asset>? _assets;
+    private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private decimal _totalBookValue;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _assets = await AssetRepo.GetAllAsync();
+        _totalBookValue = _assets.Sum(a =>
+            a.Category != null
+                ? DeprSvc.CalculateBookValue(a.PurchasePrice, a.Category.ResidualValuePercent,
+                    a.Category.UsefulLifeYears, a.PurchaseDate, _today)
+                : a.PurchasePrice);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _assets != null)
+        {
+            await DrawChart();
+        }
+    }
+
+    private async Task DrawChart()
+    {
+        var byCategory = _assets!
+            .Where(a => a.Category != null)
+            .GroupBy(a => a.Category!.CategoryName)
+            .Select(g => new { Name = g.Key, BookValue = g.Sum(a => a.Category != null
+                ? DeprSvc.CalculateBookValue(a.PurchasePrice, a.Category.ResidualValuePercent,
+                    a.Category.UsefulLifeYears, a.PurchaseDate, _today)
+                : a.PurchasePrice) })
+            .ToList();
+
+        var labels = byCategory.Select(c => c.Name).ToArray();
+        var values = byCategory.Select(c => c.BookValue).ToArray();
+
+        await JS.InvokeVoidAsync("drawBarChart", "categoryChart", labels, values);
+    }
+
+    private async Task ExportCsv()
+    {
+        var lines = new List<string> { "Code,Name,Category,PurchasePrice,PurchaseDate,BookValue,Depreciation" };
+        foreach (var asset in _assets!)
+        {
+            var bookValue = asset.Category != null
+                ? DeprSvc.CalculateBookValue(asset.PurchasePrice, asset.Category.ResidualValuePercent,
+                    asset.Category.UsefulLifeYears, asset.PurchaseDate, _today)
+                : asset.PurchasePrice;
+            var depreciation = asset.PurchasePrice - bookValue;
+            lines.Add($"{asset.AssetCode},{asset.Name},{asset.Category?.CategoryName},{asset.PurchasePrice},{asset.PurchaseDate},{bookValue},{depreciation}");
+        }
+        var csv = string.Join("\n", lines);
+        await JS.InvokeVoidAsync("downloadCsv", "depreciation-report.csv", csv);
+    }
+}

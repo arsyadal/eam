@@ -1,0 +1,250 @@
+@page "/assets"
+@rendermode InteractiveServer
+@inject IAssetRepository AssetRepo
+@inject ICategoryRepository CatRepo
+@inject NavigationManager Nav
+
+<PageTitle>Assets — EAM Lite</PageTitle>
+
+<div class="page-header">
+    <h1>Assets</h1>
+    <button class="btn btn-primary" @onclick="OpenCreateModal">+ New Asset</button>
+</div>
+
+@if (_assets == null)
+{
+    <p class="text-muted">Loading...</p>
+}
+else if (!_assets.Any())
+{
+    <p class="text-muted">No assets found. Create one to get started.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>Value</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var asset in _assets)
+            {
+                <tr>
+                    <td>@asset.AssetCode</td>
+                    <td>@asset.Name</td>
+                    <td>@asset.Category?.CategoryName</td>
+                    <td>@asset.Location</td>
+                    <td>
+                        <span class="badge @GetStatusClass(asset.Status)">@asset.Status</span>
+                    </td>
+                    <td>@asset.PurchasePrice.ToString("N0")</td>
+                    <td>
+                        <a href="asset/detail/@asset.Id" class="btn btn-sm">Detail</a>
+                        <button class="btn btn-sm" @onclick="() => OpenEditModal(asset)">Edit</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (_showCreateModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h2>New Asset</h2>
+                <button class="modal-close" @onclick="CloseModal">&times;</button>
+            </div>
+            <EditForm Model="@_editAsset" OnValidSubmit="@HandleCreate">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <InputSelect @bind-Value="_editAsset.CategoryId" class="form-control">
+                            <option value="0">-- Select --</option>
+                            @foreach (var cat in _categories)
+                            {
+                                <option value="@cat.Id">@cat.CategoryName</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="form-group">
+                        <label>Asset Code</label>
+                        <InputText @bind-Value="_editAsset.AssetCode" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Name</label>
+                        <InputText @bind-Value="_editAsset.Name" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Serial Number</label>
+                        <InputText @bind-Value="_editAsset.SerialNumber" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Purchase Date</label>
+                        <InputDate @bind-Value="_editAsset.PurchaseDate" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Purchase Price</label>
+                        <InputNumber @bind-Value="_editAsset.PurchasePrice" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Location</label>
+                        <InputText @bind-Value="_editAsset.Location" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <InputSelect @bind-Value="_editAsset.Status" class="form-control">
+                            <option value="Active">Active</option>
+                            <option value="InRepair">In Repair</option>
+                            <option value="Disposed">Disposed</option>
+                        </InputSelect>
+                    </div>
+                    <div class="form-group">
+                        <label>Next Maintenance</label>
+                        <InputDate @bind-Value="_editAsset.NextMaintenance" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" @onclick="CloseModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (_showEditModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-content" @onclick:stopPropagation>
+            <div class="modal-header">
+                <h2>Edit Asset</h2>
+                <button class="modal-close" @onclick="CloseModal">&times;</button>
+            </div>
+            <EditForm Model="@_editAsset" OnValidSubmit="@HandleUpdate">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <InputSelect @bind-Value="_editAsset.CategoryId" class="form-control">
+                            <option value="0">-- Select --</option>
+                            @foreach (var cat in _categories)
+                            {
+                                <option value="@cat.Id">@cat.CategoryName</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="form-group">
+                        <label>Asset Code</label>
+                        <InputText @bind-Value="_editAsset.AssetCode" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Name</label>
+                        <InputText @bind-Value="_editAsset.Name" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Serial Number</label>
+                        <InputText @bind-Value="_editAsset.SerialNumber" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Purchase Date</label>
+                        <InputDate @bind-Value="_editAsset.PurchaseDate" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Purchase Price</label>
+                        <InputNumber @bind-Value="_editAsset.PurchasePrice" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Location</label>
+                        <InputText @bind-Value="_editAsset.Location" class="form-control" />
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <InputSelect @bind-Value="_editAsset.Status" class="form-control">
+                            <option value="Active">Active</option>
+                            <option value="InRepair">In Repair</option>
+                            <option value="Disposed">Disposed</option>
+                        </InputSelect>
+                    </div>
+                    <div class="form-group">
+                        <label>Next Maintenance</label>
+                        <InputDate @bind-Value="_editAsset.NextMaintenance" class="form-control" />
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn" @onclick="CloseModal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Update</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private IEnumerable<Asset>? _assets;
+    private IEnumerable<Category> _categories = [];
+    private bool _showCreateModal;
+    private bool _showEditModal;
+    private Asset _editAsset = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _assets = await AssetRepo.GetAllAsync();
+        _categories = await CatRepo.GetAllAsync();
+    }
+
+    private void OpenCreateModal()
+    {
+        _editAsset = new Asset
+        {
+            PurchaseDate = DateOnly.FromDateTime(DateTime.Today),
+            Status = "Active"
+        };
+        _showCreateModal = true;
+    }
+
+    private async Task OpenEditModal(Asset asset)
+    {
+        var full = await AssetRepo.GetByIdAsync(asset.Id);
+        if (full == null) return;
+        _editAsset = full;
+        _showEditModal = true;
+    }
+
+    private void CloseModal()
+    {
+        _showCreateModal = false;
+        _showEditModal = false;
+    }
+
+    private async Task HandleCreate()
+    {
+        _editAsset.CreatedAt = DateTime.UtcNow;
+        _editAsset.QRCodeUrl = $"{Nav.BaseUri}asset/detail/0";
+        await AssetRepo.CreateAsync(_editAsset);
+        _showCreateModal = false;
+        _assets = await AssetRepo.GetAllAsync();
+    }
+
+    private async Task HandleUpdate()
+    {
+        await AssetRepo.UpdateAsync(_editAsset);
+        _showEditModal = false;
+        _assets = await AssetRepo.GetAllAsync();
+    }
+
+    private string GetStatusClass(string status) => status switch
+    {
+        "Active" => "badge-active",
+        "InRepair" => "badge-repair",
+        "Disposed" => "badge-disposed",
+        _ => ""
+    };
+}
